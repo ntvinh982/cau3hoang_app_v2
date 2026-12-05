@@ -242,6 +242,19 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
         created_at: Yt(t.createdAt)
       })
     }, {
+      key: "orderEvents",
+      table: "c3h_order_events",
+      optional: !0,
+      sort: ae("at"),
+      cols: t => ({
+        order_id: cn(t.orderId),
+        order_code: Dt(t.orderCode),
+        status: Dt(t.status),
+        kind: Dt(t.kind),
+        user_name: Dt(t.userName),
+        at: Yt(t.at)
+      })
+    }, {
       key: "services",
       table: "c3h_services",
       textId: !0,
@@ -258,7 +271,7 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
         label: Dt(t.label)
       })
     }], di = ["nextId", "nextExpId", "nextMeterId", "nextCashId", "nextCustomerId", "nextUserId", "nextLogId",
-      "nextShiftId"
+      "nextShiftId", "nextEventId"
     ], hi = ["migratedV1", "pricesV2", "usersV1", "paidAtFixV1"], ui =
     "Chưa tạo bảng trên Supabase — hãy chạy các file SQL (supabase-schema.sql rồi supabase-auth-setup.sql) trong SQL Editor",
     kt = (() => {
@@ -564,9 +577,11 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
       flags: JSON.stringify(e.flags)
     }, n
   }
+  let __evMissing = !1;
   async function vi() {
+    __evMissing = !1;
     const [t, ...n] = await Promise.all([hn("c3h_settings", "key"), ...ze.map(d => hn(d.table, d.pos ? "pos" : "id")
-      .catch(r => ({
+      .catch(r => d.optional ? (__evMissing = !0, []) : ({
         err: r
       })))]), e = t.find(d => d.key === "counters"), i = e && n.find(d => d && d.err);
     if (i) throw i.err;
@@ -598,7 +613,8 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
       customers: "nextCustomerId",
       users: "nextUserId",
       actionLogs: "nextLogId",
-      shifts: "nextShiftId"
+      shifts: "nextShiftId",
+      orderEvents: "nextEventId"
     };
     return Object.keys(o).forEach(d => {
       const r = (h[d] || []).reduce((y, m) => Math.max(y, Number(m.id) || 0), 0);
@@ -615,6 +631,10 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
       s = [],
       h = [];
     for (const m of ze) {
+      if (m.optional && __evMissing) {
+        e.rows[m.key] = n.rows[m.key] || new Map;
+        continue
+      }
       const p = n.rows[m.key] || new Map,
         f = new Map,
         c = [];
@@ -628,7 +648,13 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
         })
       });
       const u = [...p.keys()].filter(g => !f.has(g));
-      e.rows[m.key] = f, c.length && s.push(() => pn(m.table, c, "id", h)), u.length && s.push(() => pi(m.table, u,
+      e.rows[m.key] = f, c.length && s.push(m.optional ? async () => {
+        try {
+          await pn(m.table, c, "id", [])
+        } catch (er) {
+          e.rows[m.key] = p
+        }
+      } : () => pn(m.table, c, "id", h)), u.length && !m.optional && s.push(() => pi(m.table, u,
         !!m.textId))
     }
     const o = Bn(t),
@@ -672,7 +698,7 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
     const n = gn.then(() => fi(t));
     return gn = n.catch(() => {}), n
   }
-  const An = "2026-12-02-crm-v1",
+  const An = "2026-12-05-lich-su-v1",
     yi = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
   let Te = null;
 
@@ -1453,6 +1479,8 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
         usersV1: !1,
         actionLogs: [],
         nextLogId: 1,
+        orderEvents: [],
+        nextEventId: 1,
         shifts: [],
         nextShiftId: 1
       }), [s, h] = x(!1), [o, d] = x(""), [r, y] = x(null), [m, p] = x(!1), [f, c] = x(!1), [u, g] = x(!1), [N, A] =
@@ -1491,6 +1519,8 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
               paidAtFixV1: !!B.paidAtFixV1,
               actionLogs: B.actionLogs || [],
               nextLogId: B.nextLogId || 1,
+              orderEvents: B.orderEvents || [],
+              nextEventId: B.nextEventId || 1,
               shifts: B.shifts || [],
               nextShiftId: B.nextShiftId || 1
             }
@@ -1516,6 +1546,8 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
             paidAtFixV1: !1,
             actionLogs: [],
             nextLogId: 1,
+            orderEvents: [],
+            nextEventId: 1,
             shifts: [],
             nextShiftId: 1
           });
@@ -1710,6 +1742,25 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
           actionLogs: [q, ...F],
           nextLogId: B + 1
         }
+      }, __ev = (l, o, st, kind, fr, at) => {
+        const F = l.orderEvents || e.orderEvents || [],
+          B = l.nextEventId != null ? l.nextEventId : e.nextEventId || 1,
+          q = {
+            id: B,
+            orderId: o.id,
+            orderCode: o.code,
+            status: st,
+            from: fr || null,
+            kind: kind,
+            userId: r ? r.id : null,
+            userName: r ? r.fullName || r.username : "?",
+            at: at || Date.now()
+          };
+        return {
+          ...l,
+          orderEvents: [q, ...F],
+          nextEventId: B + 1
+        }
       }, __custPatch = (l, b, F, pt_) => {
         if (!pt_) return l;
         const B = (F || "").trim(),
@@ -1764,13 +1815,13 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
             customers: Ft,
             nextCustomerId: Xt
           } = ne(e.customers, e.nextCustomerId, l.customerName, l.phone);
-        J(ut({
+        J(__ev(ut({
           ...e,
           orders: [V, ...e.orders],
           nextId: e.nextId + 1,
           customers: __custPatch(Ft, l.customerName, l.phone, cp),
           nextCustomerId: Xt
-        }, "order.create", `Tạo đơn ${B} · ${l.customerName}` + (F ? ` (tạo bù ngày ${Ct(b)})` : ""))), A(!
+        }, "order.create", `Tạo đơn ${B} · ${l.customerName}` + (F ? ` (tạo bù ngày ${Ct(b)})` : "")), V, V.status, "create", null, b)), A(!
           1), !It && Jt(b) !== et && ht(Jt(b)), F && !Ot(b, v) ? Q("✅ Đã tạo bù đơn " + B + " ngày " + Ct(
           b)) : Q("✅ Đã tạo đơn " + B)
       }, ie = l0 => {
@@ -1805,12 +1856,12 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
             customers: F,
             nextCustomerId: B
           } = ne(e.customers, e.nextCustomerId, l.customerName, l.phone);
-        J(ut({
+        J((t_ => l.status !== v.status ? __ev(t_, v, l.status, be(l.status) < be(v.status) ? "back" : "forward", v.status) : t_)(ut({
           ...e,
           orders: e.orders.map(q => q.id === l.id ? b : q),
           customers: __custPatch(F, l.customerName, l.phone, cp),
           nextCustomerId: B
-        }, "order.edit", `Sửa đơn ${v.code}`)), D(null), Q("✅ Đã lưu thay đổi đơn " + v.code)
+        }, "order.edit", `Sửa đơn ${v.code}`))), D(null), Q("✅ Đã lưu thay đổi đơn " + v.code)
       }, we = ({
         link: l,
         update: v,
@@ -1928,7 +1979,7 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
                 null : W.paymentMethod
             } : W)
           };
-        if (J(ut(q, "order.setStatus", `Đổi trạng thái đơn ${F?F.code:l} → ${B}`)), F) {
+        if (J((t_ => F ? __ev(t_, F, v, be(v) < be(F.status) ? "back" : "forward", F.status) : t_)(ut(q, "order.setStatus", `Đổi trạng thái đơn ${F?F.code:l} → ${B}`))), F) {
           const W = Date.now();
           nt({
             tok: W,
@@ -1945,7 +1996,7 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
         if (!R) return;
         const l = R,
           v = (bt.find(b => b.id === l.status) || {}).label || l.status;
-        J(ut({
+        J(__ev(ut({
           ...e,
           orders: e.orders.map(b => b.id === l.orderId ? {
             ...b,
@@ -1953,7 +2004,10 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
             paidAt: l.paidAt,
             paymentMethod: l.paymentMethod
           } : b)
-        }, "order.setStatus", `Hoàn tác đơn ${l.code} → ${v}`)), nt(null)
+        }, "order.setStatus", `Hoàn tác đơn ${l.code} → ${v}`), {
+          id: l.orderId,
+          code: l.code
+        }, l.status, "undo", (e.orders.find(b => b.id === l.orderId) || {}).status)), nt(null)
       }, Ut = l => {
         const v = be(l.status);
         if (v >= bt.length - 1) return;
@@ -2735,6 +2789,9 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
         ie(l), Y(null)
       },
       onPrint: () => C(Qt),
+      histOrder: e.orders.find(l => l.id === Qt.id) || Qt,
+      events: e.orderEvents || [],
+      logs: e.actionLogs || [],
       onDelete: () => Wn(Qt.id),
       canDelete: Vt(r, "order.delete"),
       services: zt,
@@ -4059,7 +4116,10 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
     defaultDay: d,
     onPrint: __onPrint,
     onDelete: __onDelete,
-    canDelete: __canDelete
+    canDelete: __canDelete,
+    histOrder: __histOrder,
+    events: __events,
+    logs: __logs
   }) {
     const ce = React.createElement,
       r = !!s,
@@ -4095,6 +4155,7 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
       [it, ct] = x(!1),
       [editCust, setEditCust] = x(!r),
       [menu, setMenu] = x(!1),
+      [hist, setHist] = x(!1),
       [delAsk, setDelAsk] = x(!1),
       [hb, setHb] = x(null),
       [hbEdit, setHbEdit] = x(!1),
@@ -4119,7 +4180,7 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
       Et = filled.reduce((S, O) => S + (parseFloat(O.price) || 0), 0),
       calc = __calcTotal(Et, dv, dt_, __tx),
       L = calc.total,
-      needSrc = isNew && !src,
+      needSrc = !1,
       at = !!y.trim() && !needSrc,
       lab = (txt, extra) => ce("label", {
         style: {
@@ -4428,6 +4489,8 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
             ...a.input,
             flex: 1,
             minWidth: 0,
+            maxWidth: "100%",
+            ...(r ? { width: "100%" } : {}),
             padding: "9px 10px",
             fontSize: 15
           },
@@ -4506,9 +4569,10 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
       }
     }, "Biết tiệm từ đâu? ", ce("span", {
       style: {
-        color: "var(--hC0392B)"
+        color: "var(--hA89F91)",
+        fontWeight: 600
       }
-    }, "*"))), ce("div", {
+    }, "(không bắt buộc)"))), ce("div", {
       style: {
         display: "grid",
         gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
@@ -4914,10 +4978,15 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
           boxShadow: "0 8px 24px rgba(0,0,0,.18)",
           overflow: "hidden"
         }
-      }, __onPrint && menuItem(Je ? "🧾 In bill" : "🧾 Xem / gửi bill", __onPrint), menuItem(
+      }, __onPrint && menuItem(Je ? "🧾 In bill" : "🧾 Xem / gửi bill", __onPrint), __events && menuItem("🕘 Lịch sử đơn", () => setHist(!0)), menuItem(
         "✏️ Sửa tên / SĐT khách", () => setEditCust(!0)), __onDelete && __canDelete && menuItem("🗑 Xoá đơn này",
         () => setDelAsk(!0), !0))) : null;
-    return ce(pt, {
+    return hist ? ce(__HistModal, {
+      order: __histOrder || s,
+      events: __events,
+      logs: __logs,
+      onClose: () => setHist(!1)
+    }) : ce(pt, {
       title: r ? `Đơn ${s.code}` : "Tạo đơn mới",
       onClose: t,
       extra: headExtra
@@ -5000,7 +5069,7 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
           textAlign: "center",
           marginTop: 4
         }
-      }, y.trim() ? "Chọn khách biết tiệm từ đâu để lưu" : "Nhập tên khách để lưu")), E && ce(Xi, {
+      }, "Nhập tên khách để lưu")), E && ce(Xi, {
         customers: i,
         onClose: () => P(!1),
         onPick: mt
@@ -5013,6 +5082,340 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
           X(S), ct(!1)
         }
       }))
+  }
+
+  // ---- Lịch sử đơn: các mốc trạng thái + mọi lần thay đổi (dữ liệu: c3h_order_events, bổ sung từ nhật ký cho đơn cũ)
+  const __hp = n => String(n).padStart(2, "0"),
+    __hT = t => {
+      if (!t) return "—";
+      const d = new Date(Number(t));
+      return __hp(d.getHours()) + ":" + __hp(d.getMinutes()) + " · " + __hp(d.getDate()) + "/" + __hp(d.getMonth() +
+        1)
+    },
+    __hD = ms => {
+      if (ms == null || isNaN(ms) || ms < 0) return "";
+      const m = Math.round(ms / 6e4),
+        d = Math.floor(m / 1440),
+        h = Math.floor(m % 1440 / 60),
+        mm = m % 60;
+      return d > 0 ? d + " ngày" + (h ? " " + h + "g" : "") : h > 0 ? h + "g" + __hp(mm) : m < 1 ? "dưới 1 phút" : m +
+        " phút"
+    };
+
+  function __buildHist(o, events, logs) {
+    const idOf = lb => (bt.find(s => s.label === lb) || {}).id,
+      real = (events || []).filter(x => x.orderId === o.id).map(x => ({
+        ...x
+      })),
+      der = [];
+    (logs || []).forEach(g => {
+      const d = g.description || "";
+      let m;
+      if (d.startsWith("Tạo đơn " + o.code + " ")) der.push({
+        kind: "create",
+        status: "tiepnhan",
+        at: g.ts,
+        userName: g.userName,
+        derived: !0
+      });
+      else if ((m = d.match(/^Đổi trạng thái đơn (\S+) → (.+)$/)) && m[1] === o.code && idOf(m[2])) der.push({
+        kind: "change",
+        status: idOf(m[2]),
+        at: g.ts,
+        userName: g.userName,
+        derived: !0
+      });
+      else if ((m = d.match(/^Hoàn tác đơn (\S+) → (.+)$/)) && m[1] === o.code && idOf(m[2])) der.push({
+        kind: "undo",
+        status: idOf(m[2]),
+        at: g.ts,
+        userName: g.userName,
+        derived: !0
+      })
+    });
+    // bỏ dòng suy ra từ nhật ký nếu đã có sự kiện thật tương ứng
+    const extra = der.filter(d => !real.some(r => (d.kind === "create" ? r.kind === "create" : r.status === d.status && Math
+      .abs((r.at || 0) - (d.at || 0)) <= 5e3)));
+    const all = [...real, ...extra].sort((p, q) => (p.at || 0) - (q.at || 0) || (p.id || 0) - (q.id || 0));
+    const ms = {
+      tiepnhan: {
+        at: o.createdAt,
+        by: o.createdBy || null
+      }
+    };
+    let cur = 0;
+    all.forEach(ev => {
+      const i = be(ev.status);
+      if (ev.kind === "create") {
+        if (i > 0) {
+          ms[ev.status] = {
+            at: ev.at,
+            by: ev.userName || null
+          };
+          cur = i
+        }
+        ev.__txt = "Tạo đơn";
+        return
+      }
+      if (i < 0) return;
+      const lb = (bt[i] || {}).label || ev.status;
+      if (i > cur || i === cur && !ms[ev.status]) {
+        ms[ev.status] = {
+          at: ev.at,
+          by: ev.userName || null
+        };
+        cur = i;
+        ev.__txt = ev.kind === "undo" ? "↩ Hoàn tác → " + lb : "→ " + lb
+      } else if (i < cur) {
+        bt.forEach((s, k) => {
+          k > i && delete ms[s.id]
+        });
+        cur = i;
+        ev.__txt = ev.kind === "undo" ? "↩ Hoàn tác về " + lb : "↩ Lùi về " + lb
+      } else ev.__txt = "→ " + lb + " (bấm lại)"
+    });
+    const oi = be(o.status);
+    bt.forEach((s, k) => {
+      k > oi && delete ms[s.id]
+    });
+    if (oi >= 0 && !ms[o.status] && o.status === "hoanthanh" && o.paidAt) ms.hoanthanh = {
+      at: o.paidAt,
+      by: null
+    };
+    let prev = null;
+    const rows = bt.map((s, k) => {
+      const m = ms[s.id] || null,
+        dur = m && prev && k > 0 ? m.at - prev.at : null;
+      m && (prev = m);
+      return {
+        s,
+        m,
+        dur
+      }
+    });
+    const t0 = ms.tiepnhan && ms.tiepnhan.at,
+      tEnd = ms.hoanthanh && ms.hoanthanh.at;
+    return {
+      rows,
+      toWait: ms.chogiao && t0 ? ms.chogiao.at - t0 : null,
+      total: tEnd && t0 ? tEnd - t0 : null,
+      log: all.filter(x => x.__txt).sort((p, q) => (q.at || 0) - (p.at || 0) || (q.id || 0) - (p.id || 0))
+    }
+  }
+
+  function __HistModal({
+    order: o,
+    events: ev,
+    logs: lg,
+    onClose: t
+  }) {
+    const ce = React.createElement,
+      h = React.useMemo(() => __buildHist(o, ev, lg), [o, ev, lg]),
+      card = {
+        background: "var(--hFFF)",
+        border: "1.5px solid var(--hE5DCC9)",
+        borderRadius: 16
+      },
+      cap = {
+        fontSize: 11.5,
+        fontWeight: 800,
+        color: "var(--h8B7E6A)",
+        letterSpacing: ".03em",
+        margin: "4px 0 6px"
+      },
+      tile = (lb, v) => ce("div", {
+        style: {
+          ...card,
+          borderRadius: 12,
+          padding: "8px 10px"
+        }
+      }, ce("div", {
+        style: {
+          fontSize: 11.5,
+          fontWeight: 700,
+          color: "var(--h8B7E6A)"
+        }
+      }, lb), ce("div", {
+        style: {
+          fontWeight: 800,
+          fontSize: 16,
+          color: "var(--h4A3B2A)"
+        }
+      }, v));
+    return ce(pt, {
+      title: ce("span", {
+        style: {
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 8
+        }
+      }, ce("button", {
+        type: "button",
+        onClick: t,
+        "aria-label": "Quay lại",
+        style: {
+          width: 32,
+          height: 32,
+          borderRadius: 16,
+          border: "1.5px solid var(--hE5DCC9)",
+          background: "var(--hFFF)",
+          color: "var(--h4A3B2A)",
+          fontSize: 18,
+          fontFamily: "inherit",
+          cursor: "pointer",
+          lineHeight: 1
+        }
+      }, "‹"), "Lịch sử đơn"),
+      onClose: t
+    }, ce("div", {
+        style: {
+          fontSize: 12.5,
+          fontWeight: 600,
+          color: "var(--h8B7E6A)",
+          marginBottom: 8
+        }
+      }, o.code + " · " + (o.customerName || "") + (o.total != null ? " · " + new Intl.NumberFormat("vi-VN").format(o
+        .total) + "đ" : "")),
+      ce("div", {
+        style: cap
+      }, "CÁC MỐC TRẠNG THÁI"),
+      ce("div", {
+        style: {
+          ...card,
+          padding: "12px 12px 2px"
+        }
+      }, h.rows.map((r, k) => ce("div", {
+        key: r.s.id,
+        style: {
+          display: "flex",
+          gap: 10
+        }
+      }, ce("div", {
+        style: {
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          width: 20
+        }
+      }, ce("span", {
+        style: {
+          width: 16,
+          height: 16,
+          borderRadius: "50%",
+          boxSizing: "border-box",
+          marginTop: 4,
+          border: "2.5px solid " + (r.m ? "var(--h6B9B5E)" : "var(--hC9BFA8)"),
+          background: r.m ? "var(--h6B9B5E)" : "var(--hFFF)"
+        }
+      }), k < h.rows.length - 1 && ce("span", {
+        style: {
+          flex: 1,
+          width: 2.5,
+          minHeight: 18,
+          background: r.m && h.rows[k + 1].m ? "var(--h6B9B5E)" : "var(--hE5DCC9)"
+        }
+      })), ce("div", {
+        style: {
+          flex: 1,
+          display: "flex",
+          justifyContent: "space-between",
+          gap: 8,
+          paddingBottom: 10
+        }
+      }, ce("div", {
+        style: {
+          display: "flex",
+          flexDirection: "column"
+        }
+      }, ce("span", {
+        style: {
+          alignSelf: "flex-start",
+          fontWeight: 700,
+          fontSize: 12,
+          borderRadius: 999,
+          padding: "4px 10px",
+          color: r.s.color,
+          background: r.s.bg
+        }
+      }, r.s.label), ce("span", {
+        style: {
+          fontSize: 11.5,
+          fontWeight: 600,
+          color: "var(--h8B7E6A)",
+          marginTop: 2
+        }
+      }, r.m ? r.m.by ? r.m.by + (k === 0 ? " tạo đơn" : " bấm") : "" : k <= be(o.status) ? "không có dữ liệu" :
+        "chưa tới")), ce("div", {
+        style: {
+          textAlign: "right",
+          display: "flex",
+          flexDirection: "column"
+        }
+      }, ce("span", {
+        style: {
+          fontWeight: 800,
+          fontSize: 14.5,
+          color: r.m ? "var(--h4A3B2A)" : "var(--hA89F91)"
+        }
+      }, r.m ? __hT(r.m.at) : "—"), r.dur != null && ce("span", {
+        style: {
+          fontSize: 11.5,
+          fontWeight: 700,
+          color: "var(--hB5762A)"
+        }
+      }, "sau " + __hD(r.dur))))))),
+      ce("div", {
+        style: {
+          display: "grid",
+          gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+          gap: 8,
+          marginTop: 10
+        }
+      }, tile("Nhận → Chờ giao", h.toWait != null ? __hD(h.toWait) : "—"), tile("Tổng (nhận → xong)", h.total != null ?
+        __hD(h.total) : "chưa xong")),
+      ce("div", {
+        style: {
+          ...cap,
+          marginTop: 14
+        }
+      }, "MỌI LẦN THAY ĐỔI"),
+      ce("div", {
+        style: {
+          ...card,
+          overflow: "hidden"
+        }
+      }, h.log.length ? h.log.map((g, k) => ce("div", {
+        key: (g.id != null ? "e" + g.id : "d" + k),
+        style: {
+          display: "flex",
+          justifyContent: "space-between",
+          gap: 8,
+          padding: "9px 12px",
+          borderTop: k ? "1px solid var(--hF3ECDD)" : "none",
+          fontSize: 13
+        }
+      }, ce("span", {
+        style: {
+          fontWeight: 600,
+          color: "var(--h4A3B2A)"
+        }
+      }, ce("b", null, g.__txt), ce("span", {
+        style: {
+          color: "var(--h8B7E6A)"
+        }
+      }, " · " + (g.userName || "?"))), ce("span", {
+        style: {
+          fontWeight: 700,
+          color: "var(--h8B7E6A)",
+          whiteSpace: "nowrap"
+        }
+      }, __hT(g.at)))) : ce("div", {
+        style: {
+          padding: 12,
+          fontSize: 13,
+          color: "var(--h8B7E6A)"
+        }
+      }, "Chưa có lần đổi trạng thái nào được ghi.")))
   }
 
   function Xi({
@@ -11029,6 +11432,7 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
       className: "c3h-sheetbody",
       style: {
         overflowY: "auto",
+        overflowX: "hidden",
         maxHeight: __footer ? "62vh" : "70vh",
         paddingBottom: 8,
         overscrollBehavior: "contain",
