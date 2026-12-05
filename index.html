@@ -127,6 +127,9 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
   .c3h-nav>button{min-height:44px;padding:4px 0!important}
   .c3h-nav>button>span:not(:first-child){display:none}
 }
+  /* o ngay "Tiep nhan luc" khi sua don: iOS Safari khong tran vien */
+  input.c3h-when-edit { -webkit-appearance: none; appearance: none; display: block; width: 100% !important; max-width: 100%; min-width: 0; min-height: 42px; }
+  input.c3h-when-edit::-webkit-date-and-time-value { text-align: left; }
 </style>
 <script>
 // Màn rộng (máy POS/máy tính): hook đo bề ngang, cho bàn phím ảo co trang lại, và tự cuộn ô đang gõ lên chỗ thấy được
@@ -698,7 +701,7 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
     const n = gn.then(() => fi(t));
     return gn = n.catch(() => {}), n
   }
-  const An = "2026-12-05-lich-su-v1",
+  const An = "2026-12-06-ghi-chu-sua-don",
     yi = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
   let Te = null;
 
@@ -4484,6 +4487,7 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
         ht = O && Ot(O, S - 1440 * 60 * 1e3),
         inputEl = ce("input", {
           id: "c3h-order-when",
+          className: r ? "c3h-when-edit" : void 0,
           type: "datetime-local",
           style: {
             ...a.input,
@@ -4632,13 +4636,7 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
         textDecoration: "none",
         flexShrink: 0
       }
-    }, "📞 ", p)), c && ce("div", {
-      style: {
-        fontSize: 12.5,
-        color: "var(--h8B7E6A)",
-        marginTop: 3
-      }
-    }, "Ghi chú: ", c), cust && cust.source && ce("div", {
+    }, "📞 ", p)), /* bo dong "Ghi chu:" chi doc - da co o Ghi chu sua duoc ben duoi */ cust && cust.source && ce("div", {
       style: {
         fontSize: 12,
         color: "var(--hA89F91)",
@@ -5025,12 +5023,7 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
         ...a.chip,
         margin: 0
       }
-    }, "Huỷ")), r && !editCust ? custCard : nameRow, r && editCust && sec(lab("Ghi chú"), ce("input", {
-      style: a.input,
-      value: c,
-      onChange: S => u(S.target.value),
-      placeholder: "VD: có vết bẩn cần tẩy, giao 17h…"
-    })), !r && cust && ce("div", {
+    }, "Huỷ")), r && !editCust ? custCard : nameRow, !r && cust && ce("div", {
       style: {
         fontSize: 12,
         fontWeight: 700,
@@ -5038,7 +5031,7 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
         margin: "-2px 0 8px"
       }
     }, [cust.count ? cust.count + " đơn" : "", cust.last ? "lần trước " + String(new Date(cust.last).getDate()).padStart(2, "0") + "/" + String(new Date(cust.last).getMonth() + 1).padStart(2, "0") : "", cust.source ? "từ " + __srcLabel(cust.source) : ""].filter(Boolean).join(" · ")), srcBlock,
-      habitBox, timeBlock, !r && sec(lab("Ghi chú"), ce("input", {
+      habitBox, timeBlock, /* ghi chu: hien ca khi tao moi va khi sua don */ sec(lab("Ghi chú"), ce("input", {
         style: a.input,
         value: c,
         onChange: S => u(S.target.value),
