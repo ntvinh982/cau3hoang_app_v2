@@ -58,7 +58,7 @@ window.__c3hVietQR = function (amount, info) {
   }
   return s + ("000" + crc.toString(16).toUpperCase()).slice(-4);
 };
-// Nội dung chuyển khoản: YYMMDD_Ten khach (ngày nhận đồ), tên không dấu, tối đa 25 ký tự (ngân hàng nào cũng nhận)
+// Nội dung chuyển khoản: YYMMDD Ten khach (ngày nhận đồ), tên không dấu, tối đa 25 ký tự (ngân hàng nào cũng nhận)
 window.__c3hQRInfo = function (order) {
   var clean = function (v) {
     return String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D")
@@ -71,7 +71,7 @@ window.__c3hQRInfo = function (order) {
   var words = (clean(order && order.customerName) || clean(order && order.code)).split(" ");
   // Tên dài: bỏ bớt từ đầu (họ), giữ tên gọi
   while (words.length > 1 && words.join(" ").length > 25 - 7) words.shift();
-  return (date + "_" + words.join(" ")).slice(0, 25);
+  return (date + " " + words.join(" ")).slice(0, 25);
 };
 // Vẽ khối QR vào cuối bill. g = context, W = bề rộng, PAD = lề, y = vị trí hiện tại. Trả về y mới.
 window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
@@ -711,7 +711,7 @@ window.__c3hBillQR = function (g, W, PAD, y, order, maxH) {
     const n = gn.then(() => fi(t));
     return gn = n.catch(() => {}), n
   }
-  const An = "2026-12-22-noi-dung-ck",
+  const An = "2026-12-24-noi-dung-ck",
     yi = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
   let Te = null;
 
